@@ -58,3 +58,7 @@ In più: singolari/plurali italiani (`pomodoro` ↔ `pomodori`), ricerca per pre
 - **Pesi**: righe a pezzi (ogni etichetta è un pezzo) o a kg (tolleranza ±10%), bilancia simulata.
 - `etichette.html`: codici a barre di prova da aprire sul PC e inquadrare col telefono.
 - I progressi restano nel browser del dispositivo; nulla viene inviato al gestionale.
+
+## Riordino magazzino (demo)
+
+La cartella `magazzino/` contiene la demo che calcola quando e quanto ordinare (dashboard, lista da ordinare per fornitore, scheda articolo, import, backtest). Vendite e acquisti sono simulati: dettagli in `magazzino/README.md`.

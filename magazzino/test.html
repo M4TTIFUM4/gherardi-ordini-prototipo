@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Test calcoli riordino</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 24px; background: #f6f3f0; color: #1f1a17; }
+    h1 { margin: 0 0 4px; } p { color: #7a706a; margin: 0 0 16px; }
+    .sum { font-size: 20px; font-weight: 800; padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; }
+    .sum.ok { background: #e4f3ea; color: #1d7a46; } .sum.ko { background: #fdecea; color: #a41712; }
+    h2 { font-size: 16px; margin: 22px 0 8px; }
+    table { border-collapse: collapse; width: 100%; background: #fff; border-radius: 10px; overflow: hidden; font-size: 14px; }
+    td, th { padding: 6px 10px; border-bottom: 1px solid #eee; text-align: left; vertical-align: top; }
+    td.r { font-variant-numeric: tabular-nums; }
+    .pass { color: #1d7a46; font-weight: 700; } .fail { color: #c8201a; font-weight: 700; }
+    code { font-size: 12.5px; color: #4a423d; }
+  </style>
+</head>
+<body>
+  <h1>Test dei calcoli di riordino</h1>
+  <p>Formule di base, casi particolari, assenza di "sbirciate" nel futuro e verifica su articoli reali dello storico (simulato). <a href="./">Torna all'app</a></p>
+  <div id="sum" class="sum">Esecuzione…</div>
+  <div id="out"></div>
+  <script type="module">
+    import * as E from './js/engine.js';
+    import * as M from './js/data.js';
+    const results = [];
+    let group = '';
+    const near = (a, b, tol = 1e-6) => a === b || Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+    function check(name, ok, detail = '') { results.push({ group, name, ok: !!ok, detail }); }
+    function eq(name, got, want, tol = 1e-6) { check(name, typeof want === 'number' ? near(got, want, tol) : got === want, `atteso ${fmt(want)}, ottenuto ${fmt(got)}`); }
+    const fmt = (x) => (typeof x === 'number' ? (Number.isFinite(x) ? +x.toFixed(4) : String(x)) : JSON.stringify(x));
+    const cal = E.makeCalendar('2023-01-02', 3000);          // 2 gennaio 2023 è lunedì
+
+    group = '1. Formule di base';
+    eq('z al 95% = 1,6449', E.zScore(0.95), 1.6448536, 1e-6);
+    eq('z al 99% = 2,3263', E.zScore(0.99), 2.3263479, 1e-6);
+    eq('z al 50% = 0', E.zScore(0.5), 0, 1e-9);
+    eq('Scorta di sicurezza = z × σ × √LT (1,645 × 2 × √9)', E.safetyStock(1.645, 2, 9), 9.87);
+    eq('Scorta di sicurezza mai negativa', E.safetyStock(1.645, 0, 9), 0);
+    eq('Punto di riordino = domanda nel LT + SS', E.reorderPoint(30, 9.87), 39.87);
+    eq('Quantità: 100 − 20 − 10 = 70 → multipli di 12 = 72', E.suggestedQty({ target: 100, stock: 20, onOrder: 10, rop: 50, mult: 12 }), 72);
+    eq('Quantità: lotto minimo 96 prevale', E.suggestedQty({ target: 100, stock: 20, onOrder: 10, rop: 50, mult: 12, minLot: 96 }), 96);
+    eq('Quantità: 0 se la posizione è sopra il punto di riordino', E.suggestedQty({ target: 100, stock: 60, onOrder: 0, rop: 50, mult: 1 }), 0);
+    eq('Quantità: multiplo esatto non arrotonda in su', E.suggestedQty({ target: 84, stock: 0, onOrder: 0, rop: 50, mult: 12 }), 84);
+    eq('Copertura: 10 pezzi a 2 al giorno = 5 giorni', E.coverageDays(10, () => 2), 5);
+    eq('Copertura con giacenza zero = 0', E.coverageDays(0, () => 2), 0);
+    eq('Copertura senza consumo = infinita', E.coverageDays(10, () => 0), Infinity);
+
+    group = '2. Articolo con domanda costante';
+    {
+      const s = new Float64Array(400).fill(5);
+      const r = E.analyze(s, 400, { cal, stock: 20, onOrder: 0, leadTime: 6, serviceLevel: 0.95, reviewDays: 7, mult: 1, minLot: 0 });
+      eq('Tipo regolare', r.kind, 'regolare');
+      eq('Domanda media 5 al giorno', r.avgDay, 5);
+      eq('Livello previsto ≈ 5', r.level, 5, 0.02);
+      eq('σ = 0 → scorta di sicurezza 0', r.ss, 0, 1e-6);
+      eq('Punto di riordino = 5 × 6 = 30', r.rop, 30, 0.02);
+      eq('Scorta obiettivo = 5 × (6 + 7) = 65', r.target, 65, 0.02);
+      eq('Quantità = 65 − 20 = 45', r.suggested, 45);
+      eq('Copertura = 20 / 5 = 4 giorni', r.coverage, 4, 0.02);
+      eq('Stato rosso (copertura 4 gg < lead time 6 gg)', r.status, 'rosso');
+    }
+
+    group = '3. Variabilità e scorta di sicurezza';
+    {
+      const s = new Float64Array(400); for (let t = 0; t < 400; t++) s[t] = Math.floor(t / 7) % 2 ? 8 : 2;   // settimane alterne 14 / 56, vendite tutti i giorni
+      const r = E.analyze(s, 399, { cal, stock: 100, onOrder: 0, leadTime: 4, serviceLevel: 0.95 });
+      eq('Vendite ogni giorno ma variabili → regolare', r.kind, 'regolare');
+      check('σ giornaliera > 0 con vendite variabili', r.sigmaDay > 0, `σ = ${fmt(r.sigmaDay)}`);
+      eq('SS = z × σ × √LT', r.ss, E.zScore(0.95) * r.sigmaDay * 2, 1e-9);
+      const r99 = E.analyze(s, 399, { cal, stock: 100, onOrder: 0, leadTime: 4, serviceLevel: 0.99 });
+      check('Livello di servizio più alto → più scorta', r99.ss > r.ss, `${fmt(r.ss)} → ${fmt(r99.ss)}`);
+      const rv = E.analyze(s, 399, { cal, stock: 100, onOrder: 0, leadTime: 4, serviceLevel: 0.95, ltVariability: true, leadTimeSd: 2 });
+      check('Con i ritardi del fornitore la scorta aumenta', rv.ss > r.ss, `${fmt(r.ss)} → ${fmt(rv.ss)}`);
+      const r0 = E.analyze(s, 399, { cal, stock: 100, onOrder: 0, leadTime: 4, serviceLevel: 0.95, ltVariability: true, leadTimeSd: 0 });
+      eq('Con σ lead time = 0 torna la formula di base', r0.ss, r.ss, 1e-9);
+    }
+
+    group = '4. Casi particolari';
+    {
+      const irr = new Float64Array(500); for (let t = 3; t < 500; t += 23) irr[t] = 40;
+      const ri = E.analyze(irr, 500, { cal, stock: 10, onOrder: 0, leadTime: 7 });
+      eq('Vendita ogni 3 settimane → domanda irregolare', ri.kind, 'irregolare');
+      check('Irregolare: punto di riordino dal quantile storico (≥ un picco)', ri.rop >= 40 - 1e-9, `ROP = ${fmt(ri.rop)}`);
+      const nw = new Float64Array(500); for (let t = 470; t < 500; t++) nw[t] = 3;
+      eq('Venduto da 30 giorni → articolo nuovo', E.analyze(nw, 500, { cal, stock: 0, onOrder: 0, leadTime: 5 }).kind, 'nuovo');
+      const old = new Float64Array(500); for (let t = 0; t < 300; t++) old[t] = 4;
+      const ro = E.analyze(old, 500, { cal, stock: 80, onOrder: 0, leadTime: 5 });
+      eq('Nessuna vendita da 200 giorni → fermo', ro.kind, 'fermo');
+      eq('Articolo fermo: nessun riordino', ro.suggested, 0);
+      eq('Articolo fermo: stato "fermo"', ro.status, 'fermo');
+    }
+
+    group = '5. Stagionalità';
+    {
+      const s = new Float64Array(1100); for (let t = 0; t < 1100; t++) s[t] = cal.month[t] === 11 ? 20 : 10;   // dicembre doppio
+      const r = E.analyze(s, 1100, { cal, stock: 0, onOrder: 0, leadTime: 5 });
+      check('Indice di dicembre più alto di giugno', r.season[11] > r.season[5] * 1.5, `dic ${fmt(r.season[11])}, giu ${fmt(r.season[5])}`);
+      eq('Indici con media 1', r.season.reduce((a, b) => a + b, 0) / 12, 1, 1e-9);
+    }
+
+    group = '6. Nessun dato dal futuro';
+    {
+      const s = new Float64Array(800); for (let t = 0; t < 800; t++) s[t] = 3 + (t % 5);
+      const a1 = E.analyze(s, 600, { cal, stock: 30, onOrder: 0, leadTime: 6 });
+      const s2 = Float64Array.from(s); for (let t = 600; t < 800; t++) s2[t] = 999;
+      const a2 = E.analyze(s2, 600, { cal, stock: 30, onOrder: 0, leadTime: 6 });
+      check('Cambiare le vendite future non cambia il calcolo di oggi', a1.rop === a2.rop && a1.ss === a2.ss && a1.suggested === a2.suggested, `ROP ${fmt(a1.rop)} / ${fmt(a2.rop)}`);
+      const st = E.leadTimeStats([['A', 1, 10, 15, 5, 5], ['A', 2, 20, 28, 5, 5], ['A', 3, 30, 600, 5, 5]], 100);
+      eq('Lead time: usa solo le consegne già avvenute (media di 5 e 8)', st.mean, 6.5);
+    }
+
+    group = '7. Giacenza ricostruita';
+    {
+      const s = new Float64Array([0, 2, 3, 0, 1]), p = [['A', 1, 0, 2, 10, 10, 2]];
+      const h = E.reconstructStock(s, p, 7, 5).stock;   // in avanti: 3 → 1 → 8 → 8 → 7
+      check('Ricostruzione all\'indietro coerente con il conto in avanti', [...h].join() === '3,1,8,8,7', [...h].join());
+    }
+
+    group = '8. Import';
+    eq('Numero italiano 1.234,5', M.parseNumber('1.234,5'), 1234.5);
+    eq('Numero 2,5', M.parseNumber('2,5'), 2.5);
+    eq('Data 05/12/2026', M.parseDate('05/12/2026')?.toISOString().slice(0, 10), '2026-12-05');
+    eq('CSV con ; e virgolette', JSON.stringify(M.parseCSV('codice;descrizione\n"A1";"Pasta; formato ""grande"""\n')), JSON.stringify([['codice', 'descrizione'], ['A1', 'Pasta; formato "grande"']]));
+
+    // ---------- verifica su articoli reali dello storico ----------
+    await M.load();
+    group = '8. Import';
+    {
+      const a = M.D.articles;
+      const rows = [['Codice', 'Giacenza'], [a[0].c.toLowerCase(), '5'], [' ' + a[1].c + ' ', '7'], ['NONESISTE', '3'], [a[2].c, '-2']];
+      const r = M.importRows('giacenze', rows, 'prova.csv', false);
+      eq('Righe valide (minuscole e spazi ripuliti)', r.ok, 3);
+      check('Codice sconosciuto segnalato', r.warnings.some((w) => w.includes('NONESISTE')), r.warnings[0]);
+      check('Giacenza negativa segnalata', r.warnings.some((w) => w.includes('negativa')));
+      const v = M.importRows('vendite', [['data', 'codice', 'quantita'], ['01/12/2026', a[0].c, '-1']], 'v.csv', false);
+      check('Quantità negativa nelle vendite = reso', v.warnings.some((w) => w.includes('reso')));
+    }
+
+    group = '9. Articoli reali dello storico (simulato): ricalcolo indipendente';
+    const sample = ['regolare', 'irregolare', 'nuovo', 'fermo'].map((k) => M.compute().find((x) => x.r.kind === k)).concat(M.compute().filter((x) => x.r.status === 'rosso').slice(0, 2)).filter(Boolean);
+    const tableRows = [];
+    for (const x of sample) {
+      const { a, r, p } = x, s = M.salesOf(a.c), N = M.N;
+      let manual = 0, from = Math.max(r.first, N - 365);
+      for (let t = from; t < N; t++) manual += s[t];
+      eq(`${a.c}: domanda media = vendite ultimi 12 mesi / giorni`, r.avgDay, manual / (N - from), 1e-9);
+      if (r.kind === 'regolare' || r.kind === 'nuovo') eq(`${a.c}: SS = z × σ × √LT`, r.ss, E.zScore(p.serviceLevel) * r.sigmaDay * Math.sqrt(p.leadTime), 1e-9);
+      if (r.kind !== 'fermo') eq(`${a.c}: ROP = domanda nel LT + SS`, r.rop, r.demandLT + r.ss, 1e-9);
+      const pos = M.stockOf(a.c) + x.onOrder;
+      const want = r.kind === 'fermo' || pos > r.rop || r.target - pos <= 0 ? 0 : Math.max(p.minLot, Math.ceil((r.target - pos) / p.mult - 1e-9) * p.mult);
+      eq(`${a.c}: quantità suggerita (multiplo ${p.mult}, minimo ${p.minLot})`, r.suggested, want);
+      if (r.suggested) check(`${a.c}: quantità multiplo della confezione`, r.suggested % p.mult === 0 || r.suggested === p.minLot, String(r.suggested));
+      tableRows.push(`<tr><td>${a.c}</td><td>${a.n}</td><td>${r.kind}</td><td class="r">${M.stockOf(a.c)}</td><td class="r">${r.avgDay.toFixed(2)}</td><td class="r">${p.leadTime}</td><td class="r">${r.ss.toFixed(1)}</td><td class="r">${r.rop.toFixed(1)}</td><td class="r">${r.suggested}</td><td>${r.status}</td></tr>`);
+    }
+
+    group = '10. Backtest';
+    {
+      const x = M.compute().find((y) => y.r.kind === 'regolare');
+      const N = M.N, b = E.backtest(M.salesOf(x.a.c), M.purchasesOf(x.a.c), M.D.stock[x.a.c], { cal: M.cal, from: N - 180, to: N, nDays: N, ...x.p, leadTimeSamples: [x.p.leadTime], value: x.a.value });
+      check('Il backtest produce una serie giornaliera per il periodo', b.series.length > 100, `${b.series.length} giorni`);
+      check('La giacenza simulata non diventa mai negativa', b.series.every((v) => v[2] >= 0));
+      const h = E.reconstructStock(M.salesOf(x.a.c), M.purchasesOf(x.a.c), M.D.stock[x.a.c], N).stock;
+      eq('La giacenza ricostruita finisce sulla giacenza attuale', h[N - 1], M.D.stock[x.a.c]);
+    }
+
+    // ---------- risultati ----------
+    const fail = results.filter((r) => !r.ok);
+    const sum = document.getElementById('sum');
+    sum.className = 'sum ' + (fail.length ? 'ko' : 'ok');
+    sum.textContent = fail.length ? `${fail.length} test falliti su ${results.length}` : `✓ Tutti i ${results.length} test superati`;
+    const groups = [...new Set(results.map((r) => r.group))];
+    document.getElementById('out').innerHTML = groups.map((g) => `<h2>${g}</h2><table>${results.filter((r) => r.group === g).map((r) => `<tr><td class="${r.ok ? 'pass' : 'fail'}">${r.ok ? '✓' : '✗'}</td><td>${r.name}</td><td><code>${r.detail}</code></td></tr>`).join('')}</table>`).join('')
+      + `<h2>Articoli usati nella verifica</h2><table><tr><th>Codice</th><th>Descrizione</th><th>Tipo</th><th>Giacenza</th><th>Domanda/giorno</th><th>LT</th><th>SS</th><th>ROP</th><th>Da ordinare</th><th>Stato</th></tr>${tableRows.join('')}</table>`;
+    window.__TEST__ = { total: results.length, failed: fail.map((f) => `${f.group} · ${f.name} · ${f.detail}`) };
+  </script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="theme-color" content="#1f1a17">
+  <title>Gherardi · Riordino magazzino</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23c8201a'/%3E%3Cpath d='M8 22V12l8-4 8 4v10' fill='none' stroke='white' stroke-width='2.4'/%3E%3Cpath d='M12 22v-6h8v6' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="demo">Demo · articoli del catalogo Gherardi, vendite e acquisti <b>simulati</b> · nulla è collegato al gestionale</div>
+  <div class="shell">
+    <aside class="nav" id="nav">
+      <a class="brand" href="#/"><b>Gherardi</b><span>Riordino magazzino</span></a>
+      <nav>
+        <a href="#/" data-r="">📊 <span>Dashboard</span></a>
+        <a href="#/ordinare" data-r="ordinare">🛒 <span>Da ordinare</span><em id="navCount"></em></a>
+        <a href="#/articoli" data-r="articoli">📦 <span>Articoli</span></a>
+        <a href="#/giacenze" data-r="giacenze">📥 <span>Giacenze e import</span></a>
+        <a href="#/fornitori" data-r="fornitori">⚙️ <span>Fornitori e impostazioni</span></a>
+        <a href="#/backtest" data-r="backtest">🧪 <span>Backtest</span></a>
+        <a href="#/calcoli" data-r="calcoli">📘 <span>Come funziona</span></a>
+      </nav>
+      <p class="asof" id="asof"></p>
+    </aside>
+    <main class="main" id="main"><div class="loading">Caricamento dati…</div></main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
