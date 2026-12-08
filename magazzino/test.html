@@ -148,7 +148,12 @@
       let manual = 0, from = Math.max(r.first, N - 365);
       for (let t = from; t < N; t++) manual += s[t];
       eq(`${a.c}: domanda media = vendite ultimi 12 mesi / giorni`, r.avgDay, manual / (N - from), 1e-9);
-      if (r.kind === 'regolare' || r.kind === 'nuovo') eq(`${a.c}: SS = z × σ × √LT`, r.ss, E.zScore(p.serviceLevel) * r.sigmaDay * Math.sqrt(p.leadTime), 1e-9);
+      if (r.kind === 'regolare' || r.kind === 'nuovo') {
+        const z = E.zScore(p.serviceLevel), d = r.demandLT / p.leadTime;
+        const want = p.ltVariability && p.leadTimeSd > 0 ? z * Math.sqrt(p.leadTime * r.sigmaDay ** 2 + d ** 2 * p.leadTimeSd ** 2) : z * r.sigmaDay * Math.sqrt(p.leadTime);
+        eq(`${a.c}: SS = z × √(LT·σ² + d²·σ_LT²) (σ_LT ${p.leadTimeSd.toFixed(2)})`, r.ss, want, 1e-9);
+        if (p.ltVariability) check(`${a.c}: con i ritardi la scorta è ≥ della formula classica`, r.ss >= z * r.sigmaDay * Math.sqrt(p.leadTime) - 1e-9);
+      }
       if (r.kind !== 'fermo') eq(`${a.c}: ROP = domanda nel LT + SS`, r.rop, r.demandLT + r.ss, 1e-9);
       const pos = M.stockOf(a.c) + x.onOrder;
       const want = r.kind === 'fermo' || pos > r.rop || r.target - pos <= 0 ? 0 : Math.max(p.minLot, Math.ceil((r.target - pos) / p.mult - 1e-9) * p.mult);

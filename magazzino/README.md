@@ -50,7 +50,7 @@ Tutto è in `js/engine.js`, con funzioni senza interfaccia usate da app, test e 
 2. **Stagionalità**: indice per mese calcolato sui 3 anni (un mese visto in meno anni pesa meno), più l'effetto del giorno della settimana.
 3. **Livello e trend**: media delle ultime 13 settimane destagionalizzata, riproiettata sui mesi futuri.
 4. **Lead time**: media dei giorni ordine → arrivo nelle ultime 30 consegne del fornitore; impostabile per fornitore o articolo.
-5. **Scorta di sicurezza**: `SS = z × σ_giornaliera × √LT`, con z dal livello di servizio (default 95% → 1,645). Opzione: considerare anche i ritardi del fornitore, `SS = z × √(LT·σ² + d²·σ_LT²)`.
+5. **Scorta di sicurezza**: considera anche i ritardi del fornitore, `SS = z × √(LT·σ² + d²·σ_LT²)`, con z dal livello di servizio (default 95% → 1,645) e σ_LT la deviazione standard dei lead time storici del fornitore. Con σ_LT = 0 (o disattivando l'opzione in Fornitori e impostazioni) torna la formula classica `SS = z × σ_giornaliera × √LT`. Se il lead time è impostato a mano, σ_LT vale 0.
 6. **Punto di riordino**: `ROP = domanda prevista nel lead time + SS`.
 7. **Scorta obiettivo**: `ROP + domanda prevista fino all'ordine successivo` (giorni tra ordini, default 7).
 8. **Quantità suggerita**: se giacenza + in arrivo ≤ ROP, `scorta obiettivo − giacenza − in arrivo`, arrotondata per eccesso al multiplo e almeno al lotto minimo.
@@ -83,4 +83,4 @@ python tools/genera_magazzino.py
 - Export dal gestionale: righe di vendita, ordini a fornitore con data ordine e data arrivo, giacenza attuale, anagrafica con fornitore, lotto minimo e multiplo.
 - Analisi della qualità dei dati veri: codici duplicati, unità di misura diverse, resi e note di credito, date mancanti.
 - Database SQLite e piccolo server interno avviabile con un comando; i calcoli di `engine.js` restano gli stessi.
-- Da confermare: definizione della scorta obiettivo e uso dei ritardi dei fornitori nella scorta di sicurezza.
+- Da confermare: definizione della scorta obiettivo.

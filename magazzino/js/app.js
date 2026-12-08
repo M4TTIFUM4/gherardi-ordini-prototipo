@@ -488,7 +488,7 @@ function calcoli() {
       <li><b>Stagionalità</b>: per ogni mese si confronta la vendita media con quella dell'anno, sui 3 anni; un mese visto in un solo anno pesa meno. Si considerano anche i giorni della settimana (il sabato si vende meno, la domenica si è chiusi).</li>
       <li><b>Livello attuale e previsione</b>: media delle ultime 13 settimane "ripulita" dalla stagionalità, poi riproiettata sui mesi futuri. Così il trend recente è già incluso.</li>
       <li><b>Lead time</b>: media dei giorni tra ordine e arrivo nelle ultime 30 consegne del fornitore, arrotondata per eccesso; si può impostare per fornitore o per articolo.</li>
-      <li><b>Scorta di sicurezza</b>: SS = z × σ giornaliera × √lead time, con z dal livello di servizio (95% → 1,645).</li>
+      <li><b>Scorta di sicurezza</b>: copre sia la variabilità delle vendite sia i ritardi del fornitore: SS = z × √(lead time × σ giornaliera² + domanda giornaliera² × σ lead time²), con z dal livello di servizio (95% → 1,645). Senza ritardi (σ lead time = 0) è la formula classica SS = z × σ × √lead time. Si può tornare alla formula classica da Fornitori e impostazioni.</li>
       <li><b>Punto di riordino</b>: ROP = domanda prevista nel lead time + SS.</li>
       <li><b>Scorta obiettivo</b>: ROP + domanda prevista fino all'ordine successivo (giorni tra ordini, di base 7).</li>
       <li><b>Quantità suggerita</b>: se giacenza + merce in arrivo ≤ ROP, scorta obiettivo − giacenza − in arrivo, arrotondata al multiplo della confezione e almeno al lotto minimo.</li>

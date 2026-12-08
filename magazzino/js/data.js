@@ -51,7 +51,7 @@ export const purchasesOf = (c) => purchasesBy.get(c) || [];
 export const dateOf = (i) => cal.date(i);
 
 /* ---------- parametri effettivi (impostazioni globali < fornitore < articolo) ---------- */
-export const settings = () => ({ serviceLevel: 0.95, reviewDays: 7, obsoleteDays: 180, newDays: 84, ltVariability: false, ...U.settings });
+export const settings = () => ({ serviceLevel: 0.95, reviewDays: 7, obsoleteDays: 180, newDays: 84, ltVariability: true, ...U.settings });
 export function paramsFor(c) {
   const a = art.get(c), s = sup.get(a.sup), g = settings(), us = U.sup[a.sup] || {}, ua = U.art[c] || {};
   const ltHist = Math.max(1, Math.ceil(s.ltHist.mean || 7));
